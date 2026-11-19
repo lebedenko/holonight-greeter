@@ -917,8 +917,15 @@ TEST_F(RuntimeControls, SingleDemoAccountRemainsVisibleAndSkipsSelectorFocus) {
   EXPECT_TRUE(label->property("visible").toBool());
   EXPECT_EQ(label->property("text").toString(), "Alice Morgan");
   QCoreApplication::processEvents();
-  checkCycle({"responseField", "revealButton", "primaryButton", "sessionSelector", "keyboardSelector", "rebootButton",
-              "powerButton"});
+  checkCycle({
+      "responseField",
+      "revealButton",
+      "primaryButton",
+      "sessionSelector",
+      "keyboardSelector",
+      "rebootButton",
+      "powerButton",
+  });
   controller->respond("wrong");
   EXPECT_EQ(controller->status(), "Authentication failed");
   EXPECT_EQ(accounts.calls, 0);
@@ -938,8 +945,16 @@ TEST_F(RuntimeControls, DemoRendersRepeatedFailuresAndSimulatesActions) {
   ASSERT_TRUE(QTest::qWaitForWindowExposed(window));
   EXPECT_EQ(object("userSelector")->property("count").toInt(), 3);
   EXPECT_TRUE(object("userSelector")->property("enabled").toBool());
-  checkCycle({"userSelector", "responseField", "revealButton", "primaryButton", "sessionSelector", "keyboardSelector",
-              "rebootButton", "powerButton"});
+  checkCycle({
+      "userSelector",
+      "responseField",
+      "revealButton",
+      "primaryButton",
+      "sessionSelector",
+      "keyboardSelector",
+      "rebootButton",
+      "powerButton",
+  });
   for (int attempt = 0; attempt < 3; ++attempt) {
     object("responseField")->setProperty("text", "discard on user switch");
     activate("userSelector", (attempt + 1) % 3);
