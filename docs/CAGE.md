@@ -15,6 +15,43 @@ cage`; it uses the first configured XKB layout and does not expose runtime switc
 automatic fallback. Recovery is to switch to another VT, restore the prior direct Cage greetd command, and restart
 greetd. CMake installation never owns or modifies `/etc/greetd/config.toml`.
 
+## Private home for the Arch greeter account
+
+Save your desktop work. Check the configured greetd VT in
+`/etc/greetd/config.toml`, then switch to a different text console and sign in
+as your regular admin user. Keep that console open. The steps below assume
+greetd uses TTY1 and your recovery console is TTY2 (Ctrl+Alt+F2).
+
+1. Run `getent passwd greeter` and record the current home for rollback.
+   The affected Arch account has `/` as its home.
+2. Run `sudo systemctl stop greetd.service`. Continue only if it succeeds.
+   Run `pgrep -a -u greeter`. If processes are listed, run
+   `sudo loginctl terminate-user greeter` and repeat the process check.
+   Proceed only when `pgrep` prints nothing and returns status 1. If
+   processes persist, start greetd again and investigate before continuing.
+3. If `/var/lib/greeter` is absent, create it with
+   `sudo install -d -m 0700 -o greeter -g greeter /var/lib/greeter`.
+   Verify with `sudo stat -c '%F %a %U:%G %n' /var/lib/greeter`.
+   Proceed only if it is a directory with mode 700 and owner and group
+   `greeter:greeter`. A symbolic link or unexpected ownership needs
+   investigation before reuse.
+4. Run `sudo usermod -d /var/lib/greeter greeter`. Use `-d` alone because
+   `-m` would request a move from the previous home, `/`. Keep PAM intact.
+   Confirm the new home with `getent passwd greeter`, record the current time,
+   then run `sudo systemctl start greetd.service`.
+5. Return to TTY1 with Ctrl+Alt+F1. Log in, log out, and log in again. After
+   each login settles, check for leftover processes with
+   `pgrep -a -u greeter`. Use `sudo journalctl -b --since 'YYYY-MM-DD HH:MM:SS'`
+   with the recorded time to check for new writes failing under `/.local`.
+   Use the same time with `sudo coredumpctl --since 'YYYY-MM-DD HH:MM:SS' list /usr/bin/Xwayland`.
+   Investigate any recurring processes or Xwayland crashes separately.
+
+To roll back, return to TTY2, stop greetd and clear greeter processes as
+above. Run `sudo usermod -d / greeter` if `/` was the recorded home, then
+`sudo systemctl start greetd.service`.
+
+## Rescue compositor
+
 The explicit rescue invocation is:
 
 ```sh
