@@ -116,6 +116,15 @@ The launcher uses an isolated Hyprland instance by default and generates its pri
 Select Cage in `greeter.toml` or override it explicitly with `--backend cage`. Startup failure is returned to greetd;
 there is no automatic fallback between backends.
 
+On Arch, check the account selected by greetd with `getent passwd greeter`. If its home is `/`, record
+that original home and use a recovery TTY to stop `greetd.service`. Confirm that
+`pgrep -u greeter` finds no processes before changing the account. Create `/var/lib/greeter` with mode
+`0700`, owned by `greeter` and its primary group. If the directory already exists, verify that it is a real
+directory with that ownership and mode before reusing it. Set the home with
+`sudo usermod -d /var/lib/greeter greeter`, then start greetd. Keep the existing PAM configuration.
+To roll back, stop greetd, confirm the account has no running processes, restore the recorded home with
+`usermod -d`, and start greetd again.
+
 For a repository build on an isolated VT without replacing the installed greeter or primary greetd configuration,
 run `task live:test`. See the [compositor deployment and recovery guide](docs/CAGE.md) before live testing or changing
 the production login path.
