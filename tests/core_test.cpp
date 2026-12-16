@@ -312,6 +312,7 @@ TEST(SessionLauncher, GeneratesIsolatedHyprlandKeyboardConfiguration) {
   };
   const QString generated =
       Greeter::hyprlandConfig(config, "/usr/bin/holonight-greeter", "/etc/holonight/greeter.toml");
+  EXPECT_TRUE(generated.contains("xwayland = { enabled = false }"));
   EXPECT_TRUE(generated.contains("kb_layout = \"us,ua\""));
   EXPECT_TRUE(generated.contains("kb_options = \"grp:alt_shift_toggle\""));
   EXPECT_TRUE(generated.contains("hl.on(\"hyprland.start\""));

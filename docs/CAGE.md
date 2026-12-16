@@ -10,7 +10,8 @@ into greetd configuration. The release launcher is:
 /usr/bin/holonight-greeter-session --config /etc/holonight/greeter.toml
 ```
 
-The release default is isolated Hyprland. Cage is a rescue backend selected in configuration or with `--backend
+The release default is isolated Hyprland. The generated greeter Lua configuration disables Xwayland, so the
+login screen runs Wayland-only. This setting applies only to the greeter compositor. Cage is a rescue backend selected in configuration or with `--backend
 cage`; it uses the first configured XKB layout and does not expose runtime switching. There is deliberately no
 automatic fallback. Recovery is to switch to another VT, restore the prior direct Cage greetd command, and restart
 greetd. CMake installation never owns or modifies `/etc/greetd/config.toml`.

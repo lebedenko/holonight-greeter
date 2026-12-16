@@ -44,6 +44,7 @@ QString hyprlandConfig(const Config& config, const QString& greeter, const QStri
       "hl.monitor({ output = \"\", mode = \"preferred\", position = \"auto\", "
       "scale = 1 })\n"
       "hl.config({\n"
+      "  xwayland = { enabled = false },\n"
       "  misc = { disable_hyprland_logo = true, "
       "disable_splash_rendering = true },\n"
       "  input = { kb_layout = " +
