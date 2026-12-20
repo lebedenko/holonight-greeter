@@ -9,6 +9,8 @@ import Holonight.Controls
 Item {
     id: panel
     objectName: "loginPanel"
+    readonly property bool dropdownVisible: userSelector.popup.visible || sessionSelector.popup.visible
+                                            || keyboardSelector.popup.visible
     property bool capsLockOn: false
     property Item firstSystemAction
     property Item lastSystemAction
@@ -40,8 +42,8 @@ Item {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            fillColor: "#e6081222"
-            strokeColor: "#6a91bf"
+            fillColor: HoloniightPalette.surfaceElevated
+            strokeColor: HoloniightPalette.borderPassive
             strokeWidth: 1
             joinStyle: ShapePath.RoundJoin
             PathSvg {
@@ -125,11 +127,11 @@ Item {
                 color: userSelector.enabled && userSelector.down ? HoloniightPalette.surfaceElevated
                        : userSelector.enabled && userSelector.HnInputInteraction.hoverAllowed && userSelector.hovered
                          ? HoloniightPalette.surfaceHover : "transparent"
-                border.width: userSelector.enabled && (userSelector.visualFocus || userSelector.popup.visible)
+                border.width: userSelector.enabled && userSelector.visualFocus
                               ? HnMetrics.focusBorderWidth : 0
                 border.color: HoloniightPalette.borderFocus
             }
-            delegate: Controls.ItemDelegate {
+            delegate: HnListDelegate {
                 id: accountRow
                 required property int index
                 readonly property string avatarPath: userSelector.roleValue(index, "avatar") || ""
@@ -137,8 +139,10 @@ Item {
                 width: userSelector.popup.availableWidth
                 height: userSelector.delegateHeight
                 text: userSelector.textAt(index)
-                highlighted: userSelector.highlightedIndex === index
-                hoverEnabled: HnInputInteraction.hoverAllowed
+                currentItemSelects: false
+                highlighted: userSelector.currentIndex === index
+                keyboardCursor: userSelector.popup.visible && userSelector.HnInputInteraction.keyboardInput
+                                && userSelector.highlightedIndex === index
                 palette: userSelector.palette
                 contentItem: RowLayout {
                     spacing: 10
@@ -154,7 +158,7 @@ Item {
                         Layout.fillWidth: true
                         text: accountRow.text
                         elide: Text.ElideRight
-                        color: accountRow.palette.buttonText
+                        color: accountRow.contentForeground
                     }
                 }
             }
@@ -195,7 +199,7 @@ Item {
             visible: !greeterController.manualMode
             Layout.alignment: Qt.AlignHCenter
             text: "Local account"
-            color: "#5e7da7"
+            color: HoloniightPalette.textSecondary
             font.pointSize: 15
         }
 
@@ -204,7 +208,7 @@ Item {
         Controls.Label {
             visible: response.visible
             text: greeterController.prompt
-            color: "#7194c1"
+            color: HoloniightPalette.textSecondary
             font.pointSize: 12
         }
 
@@ -249,7 +253,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 source: Qt.resolvedUrl("icons/user.svg")
                 size: 24
-                normalColor: "#83a8d3"
+                normalColor: HoloniightPalette.textSecondary
             }
             Controls.Button {
                 id: reveal
@@ -327,13 +331,13 @@ Item {
                 visible: response.visible && greeterController.secret && panel.capsLockOn
                 source: Qt.resolvedUrl("icons/warning.svg")
                 size: 24
-                normalColor: "#bb7cec"
+                normalColor: HoloniightPalette.warning
             }
             Controls.Label {
                 Layout.fillWidth: true
                 text: response.visible && greeterController.secret && panel.capsLockOn
                       ? "Caps Lock is on" : ""
-                color: "#bb7cec"
+                color: HoloniightPalette.warning
                 font.pointSize: 12
                 elide: Text.ElideRight
             }
@@ -343,7 +347,7 @@ Item {
             visible: greeterController.state === "informational-prompt"
             Layout.fillWidth: true
             text: greeterController.prompt
-            color: "#dce6f5"
+            color: HoloniightPalette.textPrimary
             font.pointSize: 13.5
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
@@ -353,7 +357,7 @@ Item {
             visible: greeterConfigError.length > 0
             Layout.fillWidth: true
             text: "Configuration error\n" + greeterConfigError
-            color: "#ff718c"
+            color: HoloniightPalette.error
             wrapMode: Text.Wrap
         }
 
@@ -361,6 +365,7 @@ Item {
 
         Controls.Button {
             id: primary
+            highlighted: true
             objectName: "primaryButton"
             Layout.fillWidth: true
             Layout.preferredHeight: 54
@@ -390,7 +395,7 @@ Item {
             Layout.fillWidth: true
             Layout.topMargin: 28
             Layout.preferredHeight: 1
-            color: "#30435e"
+            color: HoloniightPalette.borderPassive
         }
 
         RowLayout {
@@ -434,7 +439,7 @@ Item {
                 id: footerDivider
                 Layout.preferredWidth: 1
                 Layout.preferredHeight: 38
-                color: "#30435e"
+                color: HoloniightPalette.borderPassive
             }
 
             Item {
@@ -477,7 +482,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
-            color: "#30435e"
+            color: HoloniightPalette.borderPassive
         }
 
         Controls.Label {
@@ -490,7 +495,10 @@ Item {
                   : greeterController.state === "starting" ? "Starting selected session"
                   : greeterController.state === "authenticated" ? "Authenticated"
                   : "Ready to authenticate"
-            color: greeterController.status.length > 0 ? "#ff89a2" : "#526b8e"
+            color: greeterController.statusKind === statusKinds.Error ? HoloniightPalette.error
+                   : greeterController.statusKind === statusKinds.Warning ? HoloniightPalette.warning
+                   : greeterController.statusKind === statusKinds.Success ? HoloniightPalette.success
+                   : HoloniightPalette.textSecondary
             font.pointSize: 12
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight

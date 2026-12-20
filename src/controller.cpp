@@ -99,12 +99,13 @@ Controller::Controller(bool demo, QString scenario, Config config, QString state
             powerConfirmationRequired_ = confirmationRequired;
             if (!reason.isEmpty()) {
               status_ = reason;
+              statusKind_ = StatusKind::Error;
             }
             emit changed();
           });
   connect(power_, &IPowerService::completed, this, [this](const QString& error) {
     if (!error.isEmpty()) {
-      setState(state_, error);
+      setState(state_, error, StatusKind::Error);
     }
   });
   if (!demo_) {
@@ -220,11 +221,12 @@ void Controller::begin(const QString& user) {
   if (stage_ != Stage::Idle && stage_ != Stage::Failed) {
     return;
   }
-  if (candidate.isEmpty() || (selected() == nullptr)) {
-    {
-      setState("user-selection",
-               (selected() != nullptr) ? QStringLiteral("Choose a user") : QStringLiteral("No sessions available"));
-    }
+  if (selected() == nullptr) {
+    setState("user-selection", QStringLiteral("No sessions available"), StatusKind::Error);
+    return;
+  }
+  if (candidate.isEmpty()) {
+    setState("user-selection", QStringLiteral("Choose a user"), StatusKind::Warning);
     return;
   }
   if (!manualMode()) {
@@ -234,7 +236,7 @@ void Controller::begin(const QString& user) {
     }
     if (!known) {
       {
-        setState("user-selection", QStringLiteral("Choose an available user"));
+        setState("user-selection", QStringLiteral("Choose an available user"), StatusKind::Warning);
       }
       return;
     }
@@ -257,13 +259,14 @@ void Controller::beginDemoAuthentication() {
   prompt_ = scenario_ == "fingerprint" ? "Touch the fingerprint sensor" : "Password";
   secret_ = scenario_ != "fingerprint";
   stage_ = Stage::Authenticating;
-  setState(secret_ ? "input-prompt" : "informational-prompt");
+  setState(secret_ ? "input-prompt" : "informational-prompt", {},
+           secret_ ? StatusKind::Neutral : StatusKind::Information);
   if (scenario_ == "fingerprint") {
     QTimer::singleShot(750, this, [this, attempt] {
       if (demo_ && stage_ == Stage::Authenticating && scenario_ == "fingerprint" && demoAttempt_ == attempt) {
         stage_ = Stage::Complete;
         prompt_.clear();
-        setState("authenticated", "Authenticated — demo does not start a session");
+        setState("authenticated", "Authenticated — demo does not start a session", StatusKind::Success);
       }
     });
   }
@@ -279,7 +282,7 @@ void Controller::respond(const QString& response) {
       bytes.fill('\0');
       prompt_ = QStringLiteral("Password");
       secret_ = true;
-      setState("input-prompt", QStringLiteral("Authentication failed"));
+      setState("input-prompt", QStringLiteral("Authentication failed"), StatusKind::Error);
       return;
     }
     if (scenario_ == "otp" && demoStep_++ == 0) {
@@ -290,7 +293,7 @@ void Controller::respond(const QString& response) {
       return;
     }
     stage_ = Stage::Complete;
-    setState("authenticated", "Authenticated — demo does not start a session");
+    setState("authenticated", "Authenticated — demo does not start a session", StatusKind::Success);
   } else {
     transport_->send({
         {"type", "post_auth_message_response"},
@@ -351,7 +354,7 @@ void Controller::beginCancellation(QString failure) {
   prompt_.clear();
   secret_ = false;
   stage_ = Stage::Cancelling;
-  setState("waiting", QStringLiteral("Cancelling authentication"));
+  setState("waiting", QStringLiteral("Cancelling authentication"), StatusKind::Information);
   transport_->cancel();
 }
 void Controller::finishCancellation() {
@@ -361,7 +364,8 @@ void Controller::finishCancellation() {
   const QString failure = std::exchange(cancellationFailure_, QString{});
   const QString nextUser = std::exchange(pendingUser_, QString{});
   stage_ = failure.isEmpty() ? Stage::Idle : Stage::Failed;
-  setState(failure.isEmpty() ? QStringLiteral("user-selection") : QStringLiteral("failed"), failure);
+  setState(failure.isEmpty() ? QStringLiteral("user-selection") : QStringLiteral("failed"), failure,
+           failure.isEmpty() ? StatusKind::Neutral : StatusKind::Error);
   transport_->disconnectFromServer();
   if (!nextUser.isEmpty()) {
     stage_ = Stage::Idle;
@@ -412,7 +416,7 @@ void Controller::handle(const QJsonObject& message) {
     }
     stage_ = Stage::Complete;
     transport_->disconnectFromServer();
-    setState("authenticated");
+    setState("authenticated", {}, StatusKind::Success);
     emit sessionStarted();
     return;
   }
@@ -447,11 +451,12 @@ void Controller::handleAuthenticationPrompt(const QJsonObject& message) {
   if (kind == "error") {
     authenticationError_ = QStringLiteral("Authentication failed");
     prompt_.clear();
-    setState("waiting", authenticationError_);
+    setState("waiting", authenticationError_, StatusKind::Error);
+  } else if (kind == "info") {
+    setState("informational-prompt", {}, StatusKind::Information);
   } else {
-    const QString status =
-        kind == "visible" || kind == "secret" ? std::exchange(authenticationError_, QString{}) : QString{};
-    setState(kind == "info" ? "informational-prompt" : "input-prompt", status);
+    const auto error = std::exchange(authenticationError_, QString{});
+    setState("input-prompt", error, error.isEmpty() ? StatusKind::Neutral : StatusKind::Error);
   }
   if (kind == "info" || kind == "error") {
     transport_->send({
@@ -467,7 +472,7 @@ void Controller::requestPowerOff(bool confirmed) {
   }
   if (demo_) {
     {
-      setState(state_, QStringLiteral("Shutdown simulated in demo mode"));
+      setState(state_, QStringLiteral("Shutdown simulated in demo mode"), StatusKind::Success);
     }
     return;
   }
@@ -481,7 +486,7 @@ void Controller::requestReboot(bool confirmed) {
   }
   if (demo_) {
     {
-      setState(state_, QStringLiteral("Reboot simulated in demo mode"));
+      setState(state_, QStringLiteral("Reboot simulated in demo mode"), StatusKind::Success);
     }
     return;
   }
@@ -504,13 +509,14 @@ void Controller::fail(const QString& reason) {
   if (!demo_) {
     transport_->disconnectFromServer();
   }
-  setState("failed", reason);
+  setState("failed", reason, StatusKind::Error);
 }
-void Controller::setState(QString state, QString status) {
+void Controller::setState(QString state, QString status, StatusKind kind) {
   qCInfo(greeterController).noquote() << "state-transition" << stageName(stage_) << state
                                       << (status.isEmpty() ? "no-status" : "status-present");
   state_ = std::move(state);
   status_ = std::move(status);
+  statusKind_ = kind;
   emit changed();
 }
 }  // namespace Greeter

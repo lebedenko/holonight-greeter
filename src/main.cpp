@@ -75,6 +75,8 @@ int main(int argc, char** argv) {
   QObject::connect(
       &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
       [] { qCCritical(greeterLifecycle) << "qml-load-failed"; }, Qt::QueuedConnection);
+  engine.rootContext()->setContextProperty(
+      "statusKinds", QVariant::fromValue(engine.newQMetaObject(&Greeter::Controller::staticMetaObject)));
   engine.rootContext()->setContextProperty("greeterController", &controller);
   engine.rootContext()->setContextProperty("greeterConfigError", config.error);
   engine.rootContext()->setContextProperty("greeterConfigWarning", config.warning);

@@ -157,14 +157,14 @@ Controls.ApplicationWindow {
 
     Shortcut {
         sequence: "Escape"
-        enabled: root.pendingPowerAction.length === 0
+        enabled: !loginPanel.dropdownVisible && root.pendingPowerAction.length === 0
                  && !["user-selection", "failed", "authenticated"].includes(greeterController.state)
         onActivated: greeterController.restartAuthentication()
     }
 
     Shortcut {
         sequence: "Escape"
-        enabled: root.pendingPowerAction.length > 0
+        enabled: !loginPanel.dropdownVisible && root.pendingPowerAction.length > 0
         onActivated: root.cancelPowerConfirmation()
     }
 
@@ -257,7 +257,7 @@ Controls.ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.margins: 24
         text: greeterConfigWarning
-        color: "#ffd479"
+        color: HoloniightPalette.warning
         wrapMode: Text.Wrap
     }
 
@@ -287,7 +287,7 @@ Controls.ApplicationWindow {
                 strokeColor: action.enabled && action.visualFocus ? HoloniightPalette.borderFocus
                              : action.enabled && (action.down || (action.HnInputInteraction.hoverAllowed && action.hovered)) ? HoloniightPalette.borderActive
                                                             : HoloniightPalette.borderPassive
-                strokeWidth: action.enabled && action.visualFocus ? 2 : 1
+                strokeWidth: action.enabled && action.visualFocus ? HnMetrics.focusBorderWidth : 1
                 joinStyle: ShapePath.RoundJoin
                 startX: chamfer
                 startY: 0

@@ -69,6 +69,8 @@ class RuntimeControls : public testing::Test {
       }
     });
     auto* context = engine->rootContext();
+    context->setContextProperty("statusKinds",
+                                QVariant::fromValue(engine->newQMetaObject(&Greeter::Controller::staticMetaObject)));
     context->setContextProperty("greeterController", controller.get());
     context->setContextProperty("greeterCompositor", compositor.get());
     context->setContextProperty("greeterConfigError", error);
@@ -172,6 +174,39 @@ class RuntimeControls : public testing::Test {
   // NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes): TEST_F state.
   QQuickWindow* window = nullptr;
 };
+
+TEST_F(RuntimeControls, SelectorEscapeKeepsCommitAndAuthentication) {
+  load();
+  ASSERT_TRUE(QTest::qWaitForWindowExposed(window));
+  transport.connectNow();
+  prompt();
+  const auto requests = transport.sent.size();
+  for (const auto* name : {"userSelector", "sessionSelector", "keyboardSelector"}) {
+    auto* combo = focusItem(name);
+    combo->forceActiveFocus(Qt::TabFocusReason);
+    const auto committed = combo->property("currentIndex").toInt();
+    QTest::keyClick(window, Qt::Key_Space);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return evaluate(combo, "popup.opened").toBool(); }));
+    if (combo == object("userSelector")) {
+      EXPECT_TRUE(
+          evaluate(combo, "popup.contentItem.currentItem.selected && popup.contentItem.currentItem.keyboardCursor")
+              .toBool());
+    }
+    QTest::keyClick(window, Qt::Key_Down);
+    EXPECT_NE(combo->property("highlightedIndex").toInt(), committed);
+    EXPECT_EQ(combo->property("currentIndex").toInt(), committed);
+    if (combo == object("userSelector")) {
+      EXPECT_TRUE(
+          evaluate(combo, "!popup.contentItem.currentItem.selected && popup.contentItem.currentItem.keyboardCursor")
+              .toBool());
+    }
+    QTest::keyClick(window, Qt::Key_Escape);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !evaluate(combo, "popup.visible").toBool(); }));
+    EXPECT_EQ(combo->property("currentIndex").toInt(), committed);
+    EXPECT_EQ(controller->state(), "input-prompt");
+    EXPECT_EQ(transport.sent.size(), requests);
+  }
+}
 
 TEST_F(RuntimeControls, KeyboardRevealHoldReleaseAndFocusLoss) {
   load();
@@ -335,9 +370,8 @@ TEST_F(RuntimeControls, AccountRowsFallbackLongNamesAndSelectionFocus) {
   ASSERT_TRUE(QTest::qWaitFor([&] { return evaluate(selector, "popup.opened").toBool(); }));
   auto* row = evaluate(selector, "popup.contentItem.currentItem").value<QObject*>();
   ASSERT_NE(row, nullptr);
-  EXPECT_TRUE(hasOrigin(row, qEnvironmentVariable("QT_QUICK_CONTROLS_STYLE") == "Fusion"
-                                 ? "/Fusion/ItemDelegate.qml"
-                                 : "/Holonight/ItemDelegate.qml"));
+  EXPECT_TRUE(hasOrigin(row, "/Holonight/Controls/HnListDelegate.qml"));
+  EXPECT_EQ(evaluate(row, "contentItem.children[1].color"), row->property("contentForeground"));
   EXPECT_TRUE(evaluate(row, "contentItem.children[1].truncated").toBool());
   EXPECT_TRUE(evaluate(row,
                        "contentItem.children[0].fallbackSource.toString()."
@@ -419,8 +453,10 @@ TEST_F(RuntimeControls, AccountFeedbackAndContentSizedFooter) {
   EXPECT_EQ(evaluate(account, "background.border.width").toInt(), 0);
   account->forceActiveFocus(Qt::TabFocusReason);
   EXPECT_GT(evaluate(account, "background.border.width").toInt(), 0);
+  focusItem("responseField")->forceActiveFocus(Qt::MouseFocusReason);
+  account->forceActiveFocus(Qt::MouseFocusReason);
   evaluate(account, "popup.open()");
-  EXPECT_GT(evaluate(account, "background.border.width").toInt(), 0);
+  EXPECT_EQ(evaluate(account, "background.border.width").toInt(), 0);
   evaluate(account, "popup.close()");
   auto* keyboard = object("keyboardSelector");
   auto* session = object("sessionSelector");
@@ -792,6 +828,7 @@ TEST_F(RuntimeControls, SelectedImplementationsAndCompositePainting) {
   EXPECT_TRUE(hasOrigin(window, prefix + "ApplicationWindow.qml"));
   EXPECT_TRUE(hasOrigin(object("userSelector"), prefix + "ComboBox.qml"));
   EXPECT_TRUE(hasOrigin(object("responseField"), prefix + "TextField.qml"));
+  EXPECT_TRUE(object("primaryButton")->property("highlighted").toBool());
   EXPECT_TRUE(hasOrigin(object("primaryButton"), prefix + "Button.qml"));
   EXPECT_TRUE(hasOrigin(object("sessionSelector"), "/Holonight/Controls/HnIconComboBox.qml"));
   EXPECT_TRUE(hasOrigin(object("sessionSelector"), prefix + "ComboBox.qml"));
@@ -968,7 +1005,8 @@ TEST_F(RuntimeControls, DemoRendersRepeatedFailuresAndSimulatesActions) {
     QCoreApplication::processEvents();
     EXPECT_EQ(object("loginStatus")->property("text").toString(), "Authentication failed");
     EXPECT_TRUE(object("loginStatus")->property("visible").toBool());
-    EXPECT_EQ(object("loginStatus")->property("color").value<QColor>(), QColor("#ff89a2"));
+    EXPECT_EQ(object("loginStatus")->property("color").value<QColor>(),
+              evaluate(object("loginStatus"), "HoloniightPalette.error").value<QColor>());
     EXPECT_TRUE(object("primaryButton")->property("enabled").toBool());
     EXPECT_TRUE(object("responseField")->property("text").toString().isEmpty());
   }

@@ -62,7 +62,7 @@ HnIconComboBox {
         color: root.enabled && root.down ? HoloniightPalette.surfaceElevated
                          : root.enabled && root.HnInputInteraction.hoverAllowed && root.hovered ? HoloniightPalette.surfaceHover
                                         : "transparent"
-        border.width: root.enabled && (root.visualFocus || root.popup.visible)
+        border.width: root.enabled && root.visualFocus
                       ? HnMetrics.focusBorderWidth : 0
         border.color: HoloniightPalette.borderFocus
     }

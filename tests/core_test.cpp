@@ -628,6 +628,7 @@ TEST(Controller, HandlesMixedPromptsCancellationAndDisconnectFailClosed) {
       {"auth_message_type", "info"},
       {"auth_message", "Insert token"},
   });
+  EXPECT_EQ(controller.statusKind(), Greeter::Controller::StatusKind::Information);
   EXPECT_TRUE(transport.sent.last().value("response").isNull());
   transport.reply({
       {"type", "auth_message"},
@@ -637,6 +638,7 @@ TEST(Controller, HandlesMixedPromptsCancellationAndDisconnectFailClosed) {
   EXPECT_EQ(controller.state(), "waiting");
   EXPECT_TRUE(controller.prompt().isEmpty());
   EXPECT_EQ(controller.status(), "Authentication failed");
+  EXPECT_EQ(controller.statusKind(), Greeter::Controller::StatusKind::Error);
   EXPECT_TRUE(transport.sent.last().value("response").isNull());
   transport.reply({
       {"type", "auth_message"},
@@ -660,6 +662,8 @@ TEST(Controller, WaitsForCancellationBeforeRestartingOrSwitchingUsers) {
   Greeter::Config config;
   config.default_session = "holo.desktop";
   Greeter::Controller controller(false, {}, config, "/unused", &transport, &accounts, &power, &files);
+  controller.begin({});
+  EXPECT_EQ(controller.statusKind(), Greeter::Controller::StatusKind::Warning);
   controller.begin("alice");
   controller.begin("bob");
   EXPECT_EQ(controller.state(), "connecting");
@@ -673,6 +677,7 @@ TEST(Controller, WaitsForCancellationBeforeRestartingOrSwitchingUsers) {
   });
   controller.begin("alice");
   EXPECT_EQ(controller.state(), "waiting");
+  EXPECT_EQ(controller.statusKind(), Greeter::Controller::StatusKind::Information);
   EXPECT_EQ(transport.cancellations, 1);
   transport.reply({{"type", "success"}});
   EXPECT_EQ(controller.state(), "connecting");
@@ -695,6 +700,7 @@ TEST(Controller, WaitsForCancellationBeforeRestartingOrSwitchingUsers) {
   });
   EXPECT_EQ(controller.state(), "connecting");
   EXPECT_TRUE(controller.status().isEmpty());
+  EXPECT_EQ(controller.statusKind(), Greeter::Controller::StatusKind::Neutral);
   transport.connectNow();
   EXPECT_EQ(transport.sent.last().value("username"), "alice");
   transport.reply({
@@ -912,8 +918,10 @@ TEST(Demo, WrongPasswordImmediatelyRefreshesPasswordPrompt) {
   EXPECT_EQ(controller.status(), "Authentication failed");
   controller.requestPowerOff(true);
   EXPECT_EQ(controller.status(), "Shutdown simulated in demo mode");
+  EXPECT_EQ(controller.statusKind(), Greeter::Controller::StatusKind::Success);
   controller.requestReboot(true);
   EXPECT_EQ(controller.status(), "Reboot simulated in demo mode");
+  EXPECT_EQ(controller.statusKind(), Greeter::Controller::StatusKind::Success);
   EXPECT_TRUE(transport.path.isEmpty());
   EXPECT_TRUE(transport.sent.isEmpty());
   EXPECT_EQ(transport.cancellations, 0);

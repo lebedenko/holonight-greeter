@@ -14,6 +14,7 @@ class Controller final : public QObject {
   Q_PROPERTY(QString prompt READ prompt NOTIFY changed)
   Q_PROPERTY(bool secret READ secret NOTIFY changed)
   Q_PROPERTY(QString status READ status NOTIFY changed)
+  Q_PROPERTY(StatusKind statusKind READ statusKind NOTIFY changed)
   Q_PROPERTY(bool demo READ demo CONSTANT)
   Q_PROPERTY(bool manualMode READ manualMode CONSTANT)
   Q_PROPERTY(QString initialUser READ initialUser CONSTANT)
@@ -25,12 +26,16 @@ class Controller final : public QObject {
   Q_PROPERTY(bool canReboot READ canReboot NOTIFY changed)
   Q_PROPERTY(bool powerConfirmationRequired READ powerConfirmationRequired NOTIFY changed)
  public:
+  enum class StatusKind : std::uint8_t { Neutral, Information, Warning, Error, Success };
+  Q_ENUM(StatusKind)
+
   Controller(bool demo, QString scenario, Config config, QString statePath, IGreetdTransport* transport,
              IAccountSource* accounts, IPowerService* power, IFileSystem* files, QObject* parent = nullptr);
   [[nodiscard]] QString state() const { return state_; }
   [[nodiscard]] QString prompt() const { return prompt_; }
   [[nodiscard]] bool secret() const { return secret_; }
   [[nodiscard]] QString status() const { return status_; }
+  [[nodiscard]] StatusKind statusKind() const { return statusKind_; }
   [[nodiscard]] bool demo() const { return demo_; }
   [[nodiscard]] bool manualMode() const { return config_.user_mode == Config::UserMode::Manual; }
   [[nodiscard]] QString initialUser() const { return initialUser_; }
@@ -69,7 +74,7 @@ class Controller final : public QObject {
   void handle(const QJsonObject& message);
   void beginCancellation(QString failure = {});
   void finishCancellation();
-  void setState(QString state, QString status = {});
+  void setState(QString state, QString status = {}, StatusKind kind = StatusKind::Neutral);
   void fail(const QString& reason);
   [[nodiscard]] const Session* selected() const;
   bool demo_;
@@ -90,6 +95,7 @@ class Controller final : public QObject {
   QString state_ = "user-selection";
   QString prompt_;
   QString status_;
+  StatusKind statusKind_ = StatusKind::Neutral;
   bool secret_ = false;
   bool canPowerOff_ = false;
   bool canReboot_ = false;
